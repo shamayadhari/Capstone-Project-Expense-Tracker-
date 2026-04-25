@@ -1,7 +1,7 @@
 import { useSelector } from 'react-redux'
 import { useAuth } from '../context/AuthContext'
 import { getMonthlyTotals, groupByCategory, predictNextMonth } from '../utils/insights'
-import { getCategoryById } from '../utils/categories'
+import { getCategoryById, CATEGORIES } from '../utils/categories'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line, CartesianGrid, Legend,
@@ -108,22 +108,40 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Category Bar */}
+        {/* Budget vs Actual */}
         <div className="glass-card" style={{ padding: '1.5rem' }}>
           <div style={{ marginBottom: '1rem' }}>
-            <h3 style={{ fontWeight: 700, fontSize: '0.95rem' }}>Top Categories</h3>
-            <p style={{ color: 'var(--muted)', fontSize: '0.78rem', marginTop: 2 }}>Amount spent this month</p>
+            <h3 style={{ fontWeight: 700, fontSize: '0.95rem' }}>Budget vs Actual</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '0.78rem', marginTop: 2 }}>This month's spending vs your limits</p>
           </div>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={catData.slice(0, 6)} layout="vertical">
-              <XAxis type="number" tick={{ fill: 'var(--muted)', fontSize: 10 }} tickFormatter={v => `₹${(v/1000).toFixed(1)}k`} />
-              <YAxis type="category" dataKey="name" tick={{ fill: 'var(--muted)', fontSize: 11 }} width={90} />
-              <Tooltip {...tt} formatter={v => [`₹${v.toLocaleString('en-IN')}`, 'Spent']} />
-              <Bar dataKey="value" radius={[0, 6, 6, 0]}>
-                {catData.slice(0, 6).map((entry, i) => <Cell key={i} fill={entry.color || C[i % C.length]} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          {(() => {
+            const catSpend = groupByCategory(thisMonthExp)
+            const budgetVsActual = CATEGORIES.filter(c => catSpend[c.id] || budgets[c.id]).map(c => ({
+              name: c.emoji + ' ' + c.label.split(' ')[0],
+              Budget: budgets[c.id] || 2000,
+              Actual: catSpend[c.id] || 0,
+            }))
+            return budgetVsActual.length > 0 ? (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={budgetVsActual} barGap={3}>
+                  <XAxis dataKey="name" tick={{ fill: 'var(--muted)', fontSize: 9 }} />
+                  <YAxis tick={{ fill: 'var(--muted)', fontSize: 9 }} tickFormatter={v => `₹${(v/1000).toFixed(0)}k`} />
+                  <Tooltip {...tt} formatter={v => `₹${v.toLocaleString('en-IN')}`} />
+                  <Legend wrapperStyle={{ fontSize: 10, color: 'var(--muted)' }} />
+                  <Bar dataKey="Budget" fill="#7c5cff44" stroke="#7c5cff" strokeWidth={1} radius={[4,4,0,0]} />
+                  <Bar dataKey="Actual" radius={[4,4,0,0]}>
+                    {budgetVsActual.map((entry, i) => (
+                      <Cell key={i} fill={entry.Actual > entry.Budget ? 'var(--danger)' : 'var(--accent)'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', fontSize: '0.85rem' }}>
+                No expenses this month yet
+              </div>
+            )
+          })()}
         </div>
       </div>
 
